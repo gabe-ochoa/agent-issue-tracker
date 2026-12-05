@@ -4,7 +4,7 @@ permissions:
   contents: read
 jobs:
   checks:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -18,3 +18,9 @@ jobs:
       - run: python -m pip install playwright==1.56.0
       - run: python -m playwright install --with-deps chromium
       - run: make browser
+      - run: docker build -t tracker-check .
+      - name: Check unprivileged container startup
+        run: |
+          docker run -d --name tracker-check --read-only --tmpfs /data:uid=65532,gid=65532 --tmpfs /tmp -p 127.0.0.1:8743:8743 -e TRACKER_ORIGIN=https://example.invalid tracker-check
+          trap 'docker stop tracker-check' EXIT
+          curl --fail --silent --show-error --retry-connrefused --retry 8 -H 'Host: example.invalid' http://127.0.0.1:8743/ui/session | python -c 'import json,sys; assert json.load(sys.stdin) == {"signed_in": False}'
