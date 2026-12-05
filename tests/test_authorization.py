@@ -6,7 +6,7 @@ from pathlib import Path
 from unittest.mock import patch
 from tracker import access
 from tracker.storage import connect
-from tracker.web import App, body
+from tracker.web import App, body, make_app, cookie
 from tracker.issues import Problem
 
 
@@ -39,3 +39,16 @@ class Authorization(unittest.TestCase):
         self.assertEqual(exc.exception.status, 400)
         with self.assertRaises(ValueError):
             access.token(None, "ENG", "owner", ["read"])
+
+    def test_network_worker_requires_https(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            for origin in ("", "http://127.0.0.1:8743", "https://user@host.invalid"):
+                with patch.dict("os.environ", TRACKER_HOME=tmp, TRACKER_ORIGIN=origin), self.assertRaises(ValueError):
+                    make_app()
+            with patch.dict("os.environ", TRACKER_HOME=tmp, TRACKER_ORIGIN="https://tracker.invalid"):
+                app = make_app()
+                self.assertIn("; Secure", cookie("example", app.origin, 1)[1])
+        for env, status in [({}, 415), ({"CONTENT_TYPE": "application/json", "CONTENT_LENGTH": "120001"}, 413)]:
+            with self.assertRaises(Problem) as ex:
+                body(env)
+            self.assertEqual(ex.exception.status, status)

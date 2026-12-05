@@ -25,8 +25,7 @@ def reviewer_name(value):
     return value
 
 
-def revoke_reviewer(db, name):
-    name = reviewer_name(name)
+def revoke_browser_access(db, name):
     with transaction(db):
         db.execute("DELETE FROM codes WHERE subject=?", (name,))
         db.execute("DELETE FROM sessions WHERE subject=?", (name,))

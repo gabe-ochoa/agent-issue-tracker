@@ -31,6 +31,7 @@ def main():
         "init", help="Apply migrations and initialize credentials storage."
     )
     commands.add_parser("login-code")
+    commands.add_parser("revoke-owner")
     for action in ("review-code", "revoke-reviewer"):
         commands.add_parser(action).add_argument("name", type=access.reviewer_name)
     issue = commands.add_parser("token")
@@ -69,7 +70,9 @@ def main():
             elif args.cmd == "review-code":
                 print(access.login_code(db, args.name))
             elif args.cmd == "revoke-reviewer":
-                access.revoke_reviewer(db, args.name)
+                access.revoke_browser_access(db, args.name)
+            elif args.cmd == "revoke-owner":
+                access.revoke_browser_access(db, "owner")
             elif args.cmd == "token":
                 print(
                     access.token(db, args.project, args.subject, args.scopes.split(","))

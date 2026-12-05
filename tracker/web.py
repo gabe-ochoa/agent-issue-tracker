@@ -198,7 +198,7 @@ class App:
 
 def make_app():
     os.umask(0o077)
-    return App(
-        Path(os.environ.get("TRACKER_HOME", ".local")),
-        os.environ.get("TRACKER_ORIGIN", "http://127.0.0.1:8743"),
-    )
+    origin = os.environ.get("TRACKER_ORIGIN", "")
+    if not origin.startswith("https://"):
+        raise ValueError("Set TRACKER_ORIGIN to the external HTTPS origin.")
+    return App(Path(os.environ.get("TRACKER_HOME", ".local")), origin)
