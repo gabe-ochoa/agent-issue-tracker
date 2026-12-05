@@ -1,0 +1,6 @@
+**
+!requirements-server.txt
+!tracker/
+!tracker/**
+**/__pycache__/
+**/*.pyc
