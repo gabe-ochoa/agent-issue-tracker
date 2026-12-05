@@ -22,5 +22,39 @@ jobs:
       - name: Check unprivileged container startup
         run: |
           docker run -d --name tracker-check --read-only --tmpfs /data:uid=65532,gid=65532 --tmpfs /tmp -p 127.0.0.1:8743:8743 -e TRACKER_ORIGIN=https://example.invalid tracker-check
-          trap 'docker stop tracker-check' EXIT
-          curl --fail --silent --show-error --retry-connrefused --retry 8 -H 'Host: example.invalid' http://127.0.0.1:8743/ui/session | python -c 'import json,sys; assert json.load(sys.stdin) == {"signed_in": False}'
+          finish() {
+            docker inspect --format '{{json .State}}' tracker-check
+            docker logs --timestamps tracker-check
+            docker stop --time 5 tracker-check
+          }
+          trap finish EXIT
+          python - <<'PYTHON'
+          import http.client
+          import json
+          import subprocess
+          import time
+
+          deadline = time.monotonic() + 30
+          while time.monotonic() < deadline:
+              state = subprocess.check_output(
+                  ["docker", "inspect", "--format", "{{.State.Status}}", "tracker-check"],
+                  text=True,
+              ).strip()
+              if state != "running":
+                  raise SystemExit(f"Container stopped during startup ({state})")
+              conn = http.client.HTTPConnection("127.0.0.1", 8743, timeout=2)
+              try:
+                  conn.request("GET", "/ui/session", headers={"Host": "example.invalid"})
+                  response = conn.getresponse()
+                  assert response.status == 200, response.status
+                  assert json.loads(response.read()) == {"signed_in": False}
+                  print("Container served the expected signed-out session")
+                  break
+              except (OSError, http.client.RemoteDisconnected) as exc:
+                  print(f"Waiting for HTTP readiness: {type(exc).__name__}", flush=True)
+              finally:
+                  conn.close()
+              time.sleep(0.5)
+          else:
+              raise SystemExit("Container did not serve a valid session within 30 seconds")
+          PYTHON
