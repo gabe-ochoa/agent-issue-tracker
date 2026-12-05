@@ -6,5 +6,6 @@ RUN python -m pip install --no-index --find-links=/tmp/wheels --no-cache-dir --r
 COPY tracker/ tracker/
 ENV PYTHONDONTWRITEBYTECODE=1 TRACKER_HOME=/data/workspace
 USER 65532:65532
+RUN python -c "import os; from gunicorn.app.wsgiapp import WSGIApplication; from tracker.web import STATIC; assert os.geteuid() == 65532; (STATIC / 'index.html').read_bytes()"
 EXPOSE 8743
-CMD ["gunicorn","--bind","0.0.0.0:8743","--workers","2","--preload","--timeout","30","tracker.web:make_app()"]
+CMD ["gunicorn","--bind","0.0.0.0:8743","--no-control-socket","--workers","2","--preload","--timeout","30","tracker.web:make_app()"]
